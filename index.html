@@ -33,6 +33,13 @@
             <option value="nearFar">8. Near / Far Focus</option>
             <option value="palming">9. Palming Cooldown</option>
           </select>
+          <label for="hud-age-select" class="sr-only">Age Profile</label>
+          <select id="hud-age-select" class="hud-select" title="Adjust range, pacing & focus hold by age">
+            <option value="kids">Age 6–17 (Kids)</option>
+            <option value="standard" selected>Age 18–39 (Standard)</option>
+            <option value="midlife">Age 40–59 (Presbyopia)</option>
+            <option value="senior">Age 60+ (Gentle)</option>
+          </select>
         </div>
       </div>
 
@@ -117,6 +124,31 @@
               <strong>3. Blink &amp; Fullscreen</strong>
               <span>Use Fullscreen for maximum range of motion and blink during pauses.</span>
             </div>
+          </div>
+
+          <div class="profile-panel">
+            <div class="profile-row">
+              <label for="start-age-select" class="profile-label">Age Profile</label>
+              <select id="start-age-select" class="hud-select profile-select">
+                <option value="kids">Kids &amp; Teens (6–17)</option>
+                <option value="standard" selected>Adults (18–39 • Standard)</option>
+                <option value="midlife">Mid-Life (40–59 • Presbyopia Care)</option>
+                <option value="senior">Seniors (60+ • Gentle Mobility)</option>
+              </select>
+            </div>
+            <div class="profile-toggles">
+              <label class="toggle-pill">
+                <input type="checkbox" id="toggle-dry-eye" />
+                <span>Dry Eyes / Contact Lenses</span>
+              </label>
+              <label class="toggle-pill">
+                <input type="checkbox" id="toggle-motion-sensitive" />
+                <span>Motion / Vertigo Sensitive</span>
+              </label>
+            </div>
+            <p id="profile-note" class="profile-note">
+              Standard 9-phase routine across full screen span with 6s blink rests.
+            </p>
           </div>
 
           <p class="disclaimer">

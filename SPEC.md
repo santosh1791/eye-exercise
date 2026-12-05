@@ -32,7 +32,7 @@ Each exercise movement is broken into sequential segments (arcs or sweeps). Ever
 Users can run the **Full Guided Doctor Routine** (auto-sequencing through Phases 1–9 with rest prompts between sets), select any **Single Exercise** individually, or launch the **20-20-20 Rest Timer Mode**.
 
 ### 3.1 Full Guided Routine Phases (9-Phase Max Routine)
-All spatial paths dynamically scale to **~85–90% of the active viewport/fullscreen dimensions** (with safe HUD margins) so the eyes stretch across the maximum comfortable range of motion.
+All spatial paths dynamically scale to **~85–90% of the active viewport/fullscreen dimensions** (with safe HUD margins, further adjusted by the selected **Age & Comfort Profile**) so the eyes stretch across a safe, personalized range of motion.
 
 1. **Phase 1 — Horizontal Sweeps (Left ↔ Right)**
    - Path across the horizontal midline (`y = 50%`), alternating Left-to-Right and Right-to-Left (3 round-trip cycles).
@@ -62,29 +62,49 @@ All spatial paths dynamically scale to **~85–90% of the active viewport/fullsc
 
 ---
 
-## 4. Safety, Ergonomics & UI Controls
+## 4. Age-Specific & Comfort Profiles
 
-### 4.1 Gentle Web Audio Chimes (`Sound: On / Off`)
-- Uses the browser's built-in **Web Audio API** (zero external audio files) with a HUD mute/unmute toggle (`Sound: On` by default).
-- Plays soft tactile cues on spot/segment completion and a clear soothing **double-bell chime** whenever an eyes-off-screen timer (**20-20-20 break**, **Far-Gaze**, **Palming**, or **between-set rest**) finishes—so users do not need to peek back at the screen prematurely.
+Clinically, extraocular muscle geometry does not differ by gender, whereas **age**, **dry-eye susceptibility**, and **vestibular sensitivity** meaningfully change optimal pacing, range of motion, and rest intervals. The app provides an **Age Group** selector plus two **Comfort Toggles** (synced between the Welcome screen and HUD, and saved in `localStorage` when available):
 
-### 4.2 Between-Set Blink & Rest Prompts
-- Between exercise phases, the app pauses for a **6-second Blink & Rest Cue**:
-  - Reminds the user: *"Keep your head still — move only your eyes. Blink 3–5 times slowly."*
-  - Shows a countdown ring plus **Continue Now** and **Pause** buttons.
+### 4.1 Age Profiles
+1. **Kids & Teens (`6–17`):**
+   - Shorter routine (`0.67×` cycles, e.g., 2 cycles instead of 3) to maintain focus, larger spot/hit radii (`+8 px` hit forgiveness), `5 s` between-set breaks, `8 s` Near Focus, `15 s` Palming, and an outdoor/20-20-20 reminder.
+2. **Adults (`18–39` — Standard):**
+   - Default 9-phase max routine (`1.0×` viewport span, `6 s` rest breaks, `10 s` Near Focus, `20 s` Far Gaze, `20 s` Palming).
+3. **Mid-Life (`40–59` — Presbyopia Care):**
+   - Slightly larger spots (`+4 px` hit tolerance), warmer high-contrast tones, **`8 s` blink breaks**, and extended **`14 s` Near Focus** hold so an aging lens has comfortable time to accommodate.
+4. **Seniors (`60+` — Gentle Mobility):**
+   - Narrower comfortable screen span (`0.78×` usable range to prevent extreme-corner strain/dizziness), reduced cycle counts (`0.67×`), larger low-glare warm targets (`+8 px` hit tolerance), **`10 s` extended rest breaks**, and a medical caution reminder for glaucoma, vertigo, or recent eye surgery.
 
-### 4.3 Fullscreen Mode Toggle
-- Dedicated **Fullscreen** button in the top HUD calling `document.documentElement.requestFullscreen()` (with graceful fallback/exit handling).
-- Automatically recalculates viewport bounds and regenerates the current segment's spot coordinates on resize/fullscreen transition so spots never clip off-screen.
-
-### 4.4 Eye-Friendly Visual Design & HUD
-- **Low-Glare Dark Canvas (`#0b0f19`):** Minimizes screen brightness strain while keeping colored spots crisp and easy to track.
-- **Head-Still Posture Guide:** Subtle center crosshair reference anchor and header reminder.
-- **HUD & Completion Summary:** Mode selector (Full 9-Phase Routine or any individual phase), `Phase`, `Cycle`, `Spots`, `Time`, `20-20-20` timer widget, `Sound` toggle, `Pause/Resume`, `Restart`, `Fullscreen`, and final session summary.
+### 4.2 Comfort / Symptom Toggles
+- **Dry Eyes / Contact Lenses:** Adds `+2 s` to between-set blink breaks, dims harsh spot glow slightly (`0.85×` alpha), and surfaces mid-phase **"Slow Full Blink"** reminders.
+- **Motion / Vertigo Sensitive:** Caps viewport span to `0.76×` and limits `circleCW`, `circleCCW`, and `figure8` to `1` gentle cycle with tighter radius (`0.85×`) to minimize dizziness.
 
 ---
 
-## 5. Technical Architecture & File Structure
+## 5. Safety, Ergonomics & UI Controls
+
+### 5.1 Gentle Web Audio Chimes (`Sound: On / Off`)
+- Uses the browser's built-in **Web Audio API** (zero external audio files) with a HUD mute/unmute toggle (`Sound: On` by default).
+- Plays soft tactile cues on spot/segment completion and a clear soothing **double-bell chime** whenever an eyes-off-screen timer (**20-20-20 break**, **Far-Gaze**, **Palming**, or **between-set rest**) finishes—so users do not need to peek back at the screen prematurely.
+
+### 5.2 Between-Set Blink & Rest Prompts
+- Between exercise phases, the app pauses for a **profile-adjusted Blink & Rest Cue (`5–12 s`)**:
+  - Reminds the user: *"Keep your head still — move only your eyes. Blink 3–5 times slowly."*
+  - Shows a countdown ring plus **Continue Now** and **Pause** buttons.
+
+### 5.3 Fullscreen Mode Toggle
+- Dedicated **Fullscreen** button in the top HUD calling `document.documentElement.requestFullscreen()` (with graceful fallback/exit handling).
+- Automatically recalculates viewport bounds and regenerates the current segment's spot coordinates on resize/fullscreen transition so spots never clip off-screen.
+
+### 5.4 Eye-Friendly Visual Design & HUD
+- **Low-Glare Dark Canvas (`#0b0f19`):** Minimizes screen brightness strain while keeping colored spots crisp and easy to track.
+- **Head-Still Posture Guide:** Subtle center crosshair reference anchor and header reminder.
+- **HUD & Completion Summary:** Mode selector (Full 9-Phase Routine or any individual phase), Age Profile selector, `Phase`, `Cycle`, `Spots`, `Time`, `20-20-20` timer widget, `Sound` toggle, `Pause/Resume`, `Restart`, `Fullscreen`, and final session summary.
+
+---
+
+## 6. Technical Architecture & File Structure
 Pure client-side web application with zero external build tools or server dependencies—runs directly by opening `index.html` in any modern desktop browser (or via a static HTTP server).
 
 - `index.html` — Semantic layout, top HUD bar, mode/exercise selector, between-set rest overlay, 20-20-20 break modal, and full-viewport `<canvas>`.

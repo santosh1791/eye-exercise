@@ -96,19 +96,154 @@ const EXERCISE_PHASES = [
   },
 ];
 
-function getViewportBounds(width, height) {
+const AGE_PROFILES = {
+  kids: {
+    key: "kids",
+    label: "Kids & Teens (6–17)",
+    spanScale: 0.88,
+    cyclesMultiplier: 0.67,
+    minorRadius: 11,
+    majorRadius: 23,
+    hitBonus: 8,
+    restSec: 5,
+    nearSec: 8,
+    farSec: 20,
+    palmingSec: 15,
+    warmPalette: false,
+    tip: "Shorter cycles & forgiving targets. Pair with outdoor breaks to limit near-screen strain.",
+  },
+  standard: {
+    key: "standard",
+    label: "Adults (18–39 • Standard)",
+    spanScale: 1.0,
+    cyclesMultiplier: 1.0,
+    minorRadius: 10,
+    majorRadius: 20,
+    hitBonus: 0,
+    restSec: 6,
+    nearSec: 10,
+    farSec: 20,
+    palmingSec: 20,
+    warmPalette: false,
+    tip: "Standard 9-phase routine across full screen span with 6s blink rests.",
+  },
+  midlife: {
+    key: "midlife",
+    label: "Mid-Life (40–59 • Presbyopia Care)",
+    spanScale: 0.94,
+    cyclesMultiplier: 1.0,
+    minorRadius: 11.5,
+    majorRadius: 22,
+    hitBonus: 4,
+    restSec: 8,
+    nearSec: 14,
+    farSec: 22,
+    palmingSec: 20,
+    warmPalette: true,
+    tip: "Presbyopia care: 14s Near Focus hold, warmer high-contrast tones, and 8s blink breaks.",
+  },
+  senior: {
+    key: "senior",
+    label: "Seniors (60+ • Gentle Mobility)",
+    spanScale: 0.78,
+    cyclesMultiplier: 0.67,
+    minorRadius: 12.5,
+    majorRadius: 24,
+    hitBonus: 8,
+    restSec: 10,
+    nearSec: 12,
+    farSec: 20,
+    palmingSec: 20,
+    warmPalette: true,
+    tip: "Gentle 78% screen span, larger low-glare targets & 10s rests. Skip rotations if dizzy or post-surgery.",
+  },
+};
+
+function resolveProfileSettings(ageKey = "standard", comfort = {}) {
+  const base = AGE_PROFILES[ageKey] || AGE_PROFILES.standard;
+  const dryEye = Boolean(comfort.dryEye);
+  const motionSensitive = Boolean(comfort.motionSensitive);
+
+  let spanScale = base.spanScale;
+  if (motionSensitive) {
+    spanScale = Math.min(spanScale, 0.76);
+  }
+
+  const restSec = base.restSec + (dryEye ? 2 : 0);
+  const glowAlpha = dryEye || base.warmPalette ? 0.85 : 1.0;
+
+  const extras = [];
+  if (dryEye) extras.push(`Dry-Eye mode (+2s blink breaks)`);
+  if (motionSensitive) extras.push(`Motion-Safe (gentler circles & 76% span)`);
+
+  const note = extras.length > 0 ? `${base.tip} Active: ${extras.join(" • ")}.` : base.tip;
+
+  return {
+    ...base,
+    spanScale,
+    restSec,
+    glowAlpha,
+    dryEye,
+    motionSensitive,
+    note,
+  };
+}
+
+function getPhaseCycles(phase, settings) {
+  if (!phase) return 1;
+  if (settings?.motionSensitive && ["circleCW", "circleCCW", "figure8"].includes(phase.id)) {
+    return 1;
+  }
+  if ((settings?.cyclesMultiplier || 1) < 1) {
+    if (["horizontal", "vertical", "circleCW", "circleCCW", "figure8"].includes(phase.id)) {
+      return 2;
+    }
+    if (phase.id === "nearFar") {
+      return 1;
+    }
+  }
+  return phase.cycles;
+}
+
+function getPhaseVisualColors(phase, settings) {
+  if (!settings?.warmPalette) {
+    return { color: phase.color, accent: phase.accent };
+  }
+  // Warmer, glare-reduced tones for 40+ / 60+ profiles
+  const warmMap = {
+    horizontal: { color: "#2dd4bf", accent: "#99f6e4" },
+    vertical: { color: "#34d399", accent: "#a7f3d0" },
+    diagonal: { color: "#fbbf24", accent: "#fde68a" },
+    boxScan: { color: "#fb923c", accent: "#fed7aa" },
+    circleCW: { color: "#f59e0b", accent: "#fde68a" },
+    circleCCW: { color: "#fb7185", accent: "#fecdd3" },
+    figure8: { color: "#2dd4bf", accent: "#99f6e4" },
+    nearFar: { color: "#fbbf24", accent: "#fef08a" },
+    palming: { color: "#f59e0b", accent: "#fde68a" },
+  };
+  return warmMap[phase.id] || { color: phase.color, accent: phase.accent };
+}
+
+function getViewportBounds(width, height, spanScale = 1.0) {
   const padX = Math.max(52, width * 0.065);
   const padTop = Math.max(46, height * 0.075);
   const padBottom = Math.max(66, height * 0.1);
 
-  const left = padX;
-  const right = Math.max(left + 120, width - padX);
-  const top = padTop;
-  const bottom = Math.max(top + 120, height - padBottom);
-  const cx = (left + right) / 2;
-  const cy = (top + bottom) / 2;
-  const usableW = right - left;
-  const usableH = bottom - top;
+  const fullLeft = padX;
+  const fullRight = Math.max(fullLeft + 120, width - padX);
+  const fullTop = padTop;
+  const fullBottom = Math.max(fullTop + 120, height - padBottom);
+  const cx = (fullLeft + fullRight) / 2;
+  const cy = (fullTop + fullBottom) / 2;
+  const halfW = ((fullRight - fullLeft) / 2) * spanScale;
+  const halfH = ((fullBottom - fullTop) / 2) * spanScale;
+
+  const left = cx - halfW;
+  const right = cx + halfW;
+  const top = cy - halfH;
+  const bottom = cy + halfH;
+  const usableW = halfW * 2;
+  const usableH = halfH * 2;
 
   return { left, right, top, bottom, cx, cy, usableW, usableH };
 }
@@ -171,14 +306,16 @@ function sampleFigure8Segment(cx, cy, rx, ry, startT, endT, minorCount, label) {
  * Generates the ordered array of segments for a phase at the given canvas size.
  * Each segment belongs to a 1-based cycle index so the HUD tracks cycle progress cleanly.
  */
-function buildPhaseSegments(phaseId, width, height) {
-  const b = getViewportBounds(width, height);
+function buildPhaseSegments(phaseId, width, height, settings = resolveProfileSettings()) {
+  const b = getViewportBounds(width, height, settings.spanScale);
+  const phaseMeta = EXERCISE_PHASES.find((p) => p.id === phaseId);
+  const cycleCount = getPhaseCycles(phaseMeta, settings);
   const segments = [];
   const lineMinorCount = 7;
   const arcMinorCount = 6;
 
   if (phaseId === "horizontal") {
-    for (let c = 1; c <= 3; c++) {
+    for (let c = 1; c <= cycleCount; c++) {
       segments.push({
         cycle: c,
         ...sampleLineSegment(b.left, b.cy, b.right, b.cy, lineMinorCount, "Sweep Right →"),
@@ -189,7 +326,7 @@ function buildPhaseSegments(phaseId, width, height) {
       });
     }
   } else if (phaseId === "vertical") {
-    for (let c = 1; c <= 3; c++) {
+    for (let c = 1; c <= cycleCount; c++) {
       segments.push({
         cycle: c,
         ...sampleLineSegment(b.cx, b.top, b.cx, b.bottom, lineMinorCount, "Sweep Down ↓"),
@@ -200,7 +337,7 @@ function buildPhaseSegments(phaseId, width, height) {
       });
     }
   } else if (phaseId === "diagonal") {
-    // 2 cycles on top-left <-> bottom-right, 2 cycles on top-right <-> bottom-left
+    // Cycle 1: top-left <-> bottom-right, Cycle 2: top-right <-> bottom-left
     segments.push({
       cycle: 1,
       ...sampleLineSegment(b.left, b.top, b.right, b.bottom, lineMinorCount, "Diagonal ↘"),
@@ -253,15 +390,16 @@ function buildPhaseSegments(phaseId, width, height) {
       ...sampleLineSegment(b.right, b.top, b.left, b.top, lineMinorCount, "Top Edge ←"),
     });
   } else if (phaseId === "circleCW") {
-    const rx = Math.min(b.usableW * 0.45, b.usableH * 0.68);
-    const ry = b.usableH * 0.44;
+    const curveScale = settings.motionSensitive ? 0.85 : 1.0;
+    const rx = Math.min(b.usableW * 0.45, b.usableH * 0.68) * curveScale;
+    const ry = b.usableH * 0.44 * curveScale;
     const quadrants = [
       [-Math.PI / 2, 0, "Clockwise 12 → 3"],
       [0, Math.PI / 2, "Clockwise 3 → 6"],
       [Math.PI / 2, Math.PI, "Clockwise 6 → 9"],
       [Math.PI, (3 * Math.PI) / 2, "Clockwise 9 → 12"],
     ];
-    for (let c = 1; c <= 3; c++) {
+    for (let c = 1; c <= cycleCount; c++) {
       for (const [a1, a2, lbl] of quadrants) {
         segments.push({
           cycle: c,
@@ -270,15 +408,16 @@ function buildPhaseSegments(phaseId, width, height) {
       }
     }
   } else if (phaseId === "circleCCW") {
-    const rx = Math.min(b.usableW * 0.45, b.usableH * 0.68);
-    const ry = b.usableH * 0.44;
+    const curveScale = settings.motionSensitive ? 0.85 : 1.0;
+    const rx = Math.min(b.usableW * 0.45, b.usableH * 0.68) * curveScale;
+    const ry = b.usableH * 0.44 * curveScale;
     const quadrants = [
       [-Math.PI / 2, -Math.PI, "Anti-Clockwise 12 → 9"],
       [-Math.PI, (-3 * Math.PI) / 2, "Anti-Clockwise 9 → 6"],
       [(-3 * Math.PI) / 2, -2 * Math.PI, "Anti-Clockwise 6 → 3"],
       [-2 * Math.PI, (-5 * Math.PI) / 2, "Anti-Clockwise 3 → 12"],
     ];
-    for (let c = 1; c <= 3; c++) {
+    for (let c = 1; c <= cycleCount; c++) {
       for (const [a1, a2, lbl] of quadrants) {
         segments.push({
           cycle: c,
@@ -287,15 +426,16 @@ function buildPhaseSegments(phaseId, width, height) {
       }
     }
   } else if (phaseId === "figure8") {
-    const rx = b.usableW * 0.44;
-    const ry = b.usableH * 0.42;
+    const curveScale = settings.motionSensitive ? 0.85 : 1.0;
+    const rx = b.usableW * 0.44 * curveScale;
+    const ry = b.usableH * 0.42 * curveScale;
     const arcs = [
       [0, Math.PI / 2, "Figure-8 Right Loop ↻"],
       [Math.PI / 2, Math.PI, "Figure-8 Return Center"],
       [Math.PI, (3 * Math.PI) / 2, "Figure-8 Left Loop ↺"],
       [(3 * Math.PI) / 2, 2 * Math.PI, "Figure-8 Complete ∞"],
     ];
-    for (let c = 1; c <= 3; c++) {
+    for (let c = 1; c <= cycleCount; c++) {
       for (const [t1, t2, lbl] of arcs) {
         segments.push({
           cycle: c,
@@ -304,12 +444,12 @@ function buildPhaseSegments(phaseId, width, height) {
       }
     }
   } else if (phaseId === "nearFar") {
-    for (let c = 1; c <= 2; c++) {
+    for (let c = 1; c <= cycleCount; c++) {
       segments.push({
         cycle: c,
         kind: "near",
-        durationSec: 10,
-        label: "Near Focus (10s)",
+        durationSec: settings.nearSec,
+        label: `Near Focus (${settings.nearSec}s)`,
         center: { x: b.cx, y: b.cy },
         minorSpots: [],
         majorSpot: { x: b.cx, y: b.cy },
@@ -317,8 +457,8 @@ function buildPhaseSegments(phaseId, width, height) {
       segments.push({
         cycle: c,
         kind: "far",
-        durationSec: 20,
-        label: "Far Gaze 20 ft (20s)",
+        durationSec: settings.farSec,
+        label: `Far Gaze 20 ft (${settings.farSec}s)`,
         center: { x: b.cx, y: b.cy },
         minorSpots: [],
         majorSpot: { x: b.cx, y: b.cy },
@@ -328,8 +468,8 @@ function buildPhaseSegments(phaseId, width, height) {
     segments.push({
       cycle: 1,
       kind: "palming",
-      durationSec: 20,
-      label: "Palming Relaxation (20s)",
+      durationSec: settings.palmingSec,
+      label: `Palming Relaxation (${settings.palmingSec}s)`,
       center: { x: b.cx, y: b.cy },
       minorSpots: [],
       majorSpot: { x: b.cx, y: b.cy },
@@ -341,5 +481,9 @@ function buildPhaseSegments(phaseId, width, height) {
 
 window.EyeExerciseCatalog = {
   EXERCISE_PHASES,
+  AGE_PROFILES,
+  resolveProfileSettings,
+  getPhaseCycles,
+  getPhaseVisualColors,
   buildPhaseSegments,
 };

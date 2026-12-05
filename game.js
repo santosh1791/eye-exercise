@@ -3,13 +3,24 @@
  */
 
 document.addEventListener("DOMContentLoaded", () => {
-  const { EXERCISE_PHASES, buildPhaseSegments } = window.EyeExerciseCatalog;
+  const {
+    EXERCISE_PHASES,
+    resolveProfileSettings,
+    getPhaseCycles,
+    getPhaseVisualColors,
+    buildPhaseSegments,
+  } = window.EyeExerciseCatalog;
 
   // DOM References
   const canvas = document.getElementById("exercise-canvas");
   const ctx = canvas.getContext("2d");
 
   const modeSelect = document.getElementById("mode-select");
+  const hudAgeSelect = document.getElementById("hud-age-select");
+  const startAgeSelect = document.getElementById("start-age-select");
+  const toggleDryEye = document.getElementById("toggle-dry-eye");
+  const toggleMotionSensitive = document.getElementById("toggle-motion-sensitive");
+  const profileNote = document.getElementById("profile-note");
   const hudPhase = document.getElementById("hud-phase");
   const hudCycle = document.getElementById("hud-cycle");
   const hudSpots = document.getElementById("hud-spots");
@@ -60,6 +71,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const state = {
     status: "idle", // "idle" | "running" | "paused" | "resting" | "farBreak" | "complete"
     mode: "routine", // "routine" or phaseId
+    ageKey: "standard",
+    dryEye: false,
+    motionSensitive: false,
+    profileSettings: resolveProfileSettings("standard", {}),
     queue: [],
     phaseIndex: 0,
     segments: [],
@@ -96,11 +111,69 @@ document.addEventListener("DOMContentLoaded", () => {
     },
   };
 
-  const REST_BREAK_SECONDS = 6;
-  const MINOR_HIT_RADIUS = 24;
-  const MAJOR_HIT_RADIUS = 32;
+  const BASE_MINOR_HIT_RADIUS = 24;
+  const BASE_MAJOR_HIT_RADIUS = 32;
   const NEAR_FOCUS_HIT_RADIUS = 54;
   const MAX_TRAIL_POINTS = 26;
+  const PREFS_STORAGE_KEY = "eyeExercisePrefs";
+
+  function loadSavedPrefs() {
+    try {
+      const raw = localStorage.getItem(PREFS_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed.ageKey) state.ageKey = parsed.ageKey;
+      state.dryEye = Boolean(parsed.dryEye);
+      state.motionSensitive = Boolean(parsed.motionSensitive);
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
+  }
+
+  function savePrefs() {
+    try {
+      localStorage.setItem(
+        PREFS_STORAGE_KEY,
+        JSON.stringify({
+          ageKey: state.ageKey,
+          dryEye: state.dryEye,
+          motionSensitive: state.motionSensitive,
+        })
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function applyProfileSettings(rescaleActive = false) {
+    state.profileSettings = resolveProfileSettings(state.ageKey, {
+      dryEye: state.dryEye,
+      motionSensitive: state.motionSensitive,
+    });
+    hudAgeSelect.value = state.profileSettings.key;
+    startAgeSelect.value = state.profileSettings.key;
+    toggleDryEye.checked = state.dryEye;
+    toggleMotionSensitive.checked = state.motionSensitive;
+    profileNote.textContent = state.profileSettings.note;
+
+    if (rescaleActive && state.queue.length > 0 && state.phaseIndex < state.queue.length) {
+      const currentPhaseObj = state.queue[state.phaseIndex];
+      state.segments = buildPhaseSegments(
+        currentPhaseObj.id,
+        state.viewWidth,
+        state.viewHeight,
+        state.profileSettings
+      );
+      if (state.segmentIndex >= state.segments.length) {
+        state.segmentIndex = Math.max(0, state.segments.length - 1);
+        state.nextMinorIndex = 0;
+      }
+      updateHud();
+    }
+  }
+
+  loadSavedPrefs();
+  applyProfileSettings(false);
 
   // ---------------- Web Audio Chimes ----------------
   class SoundCue {
@@ -177,7 +250,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // Rescale active phase segments without losing segment/minor progress
     if (state.queue.length > 0 && state.phaseIndex < state.queue.length) {
       const currentPhase = state.queue[state.phaseIndex];
-      state.segments = buildPhaseSegments(currentPhase.id, width, height);
+      state.segments = buildPhaseSegments(currentPhase.id, width, height, state.profileSettings);
       if (state.segmentIndex >= state.segments.length) {
         state.segmentIndex = Math.max(0, state.segments.length - 1);
       }
@@ -243,7 +316,12 @@ document.addEventListener("DOMContentLoaded", () => {
       finishSession();
       return;
     }
-    state.segments = buildPhaseSegments(phase.id, state.viewWidth, state.viewHeight);
+    state.segments = buildPhaseSegments(
+      phase.id,
+      state.viewWidth,
+      state.viewHeight,
+      state.profileSettings
+    );
     state.segmentIndex = 0;
     loadSegment(0);
   }
@@ -282,13 +360,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function beginBetweenSetRest(nextIdx) {
     state.status = "resting";
-    state.restRemainingSec = REST_BREAK_SECONDS;
+    state.restRemainingSec = state.profileSettings.restSec;
     state.restAccumulatorMs = 0;
 
     const nextPhase = state.queue[nextIdx];
-    restTitle.textContent = "Blink & Relax Your Eyes";
-    restInstruction.textContent =
-      "Keep your head still and blink slowly 3–5 times before the next movement.";
+    restTitle.textContent = state.dryEye ? "Slow Blink & Tear Refresh" : "Blink & Relax Your Eyes";
+    restInstruction.textContent = state.dryEye
+      ? "Close gently and do 3–5 slow, full blinks to refresh your tear film. Keep your head still."
+      : "Keep your head still and blink slowly 3–5 times before the next movement.";
     restCountdownEl.textContent = String(state.restRemainingSec);
     restNextPreview.textContent = `Next: ${nextPhase.name} (${nextPhase.directionLabel})`;
     btnPauseDuringRest.textContent = "Pause";
@@ -330,21 +409,25 @@ document.addEventListener("DOMContentLoaded", () => {
       guidanceDirection.textContent = "●";
       guidanceText.textContent = "Press Start to begin your guided eye exercise.";
     } else {
+      const totalCycles = getPhaseCycles(phase, state.profileSettings);
+      const colors = getPhaseVisualColors(phase, state.profileSettings);
       hudPhase.textContent = `${state.phaseIndex + 1}/${state.queue.length} ${phase.name}`;
-      hudCycle.textContent = `${seg ? seg.cycle : 1} / ${phase.cycles}`;
+      hudCycle.textContent = `${seg ? seg.cycle : 1} / ${totalCycles}`;
       guidanceDirection.textContent = seg ? seg.label : phase.directionLabel;
-      guidanceDirection.style.color = phase.color;
+      guidanceDirection.style.color = colors.color;
       if (state.status === "paused") {
         guidanceText.textContent = "Paused — click Resume when ready.";
       } else if (seg?.kind === "near") {
         guidanceText.textContent =
-          "Hold your cursor & gaze steadily on the pulsing center dot for 10 seconds.";
+          `Hold your cursor & gaze steadily on the pulsing center dot for ${seg.durationSec} seconds.`;
       } else if (seg?.kind === "far") {
         guidanceText.textContent =
           "Look away from the screen at an object ~20 feet away until the chime sounds.";
       } else if (seg?.kind === "palming") {
         guidanceText.textContent =
           "Rub palms warm, close eyes, and cup gently over eyelids until the chime sounds.";
+      } else if (state.dryEye && seg && seg.cycle >= 2) {
+        guidanceText.textContent = `${phase.instruction} (Dry-Eye cue: take a slow full blink!)`;
       } else {
         guidanceText.textContent = phase.instruction;
       }
@@ -507,26 +590,29 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const px = state.pointer.x;
     const py = state.pointer.y;
+    const colors = getPhaseVisualColors(phase, state.profileSettings);
+    const minorHitR = BASE_MINOR_HIT_RADIUS + state.profileSettings.hitBonus;
+    const majorHitR = BASE_MAJOR_HIT_RADIUS + state.profileSettings.hitBonus;
 
     // 1. Check sequential minor spot
     if (state.nextMinorIndex < seg.minorSpots.length) {
       const spot = seg.minorSpots[state.nextMinorIndex];
       const dist = Math.hypot(px - spot.x, py - spot.y);
-      if (dist <= MINOR_HIT_RADIUS) {
+      if (dist <= minorHitR) {
         state.nextMinorIndex += 1;
         state.spotsCollected += 1;
         soundCue.playMinor();
-        spawnBurst(spot.x, spot.y, phase.accent, false);
+        spawnBurst(spot.x, spot.y, colors.accent, false);
         updateHud();
         return;
       }
     } else {
       // 2. All minor spots collected -> Major Spot is unlocked
       const dist = Math.hypot(px - seg.majorSpot.x, py - seg.majorSpot.y);
-      if (dist <= MAJOR_HIT_RADIUS) {
+      if (dist <= majorHitR) {
         state.spotsCollected += 1;
         soundCue.playMajor();
-        spawnBurst(seg.majorSpot.x, seg.majorSpot.y, phase.color, true);
+        spawnBurst(seg.majorSpot.x, seg.majorSpot.y, colors.color, true);
         advanceSegmentOrPhase();
       }
     }
@@ -621,22 +707,26 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const phase = currentPhase();
     const seg = currentSegment();
+    const activeColors = phase
+      ? getPhaseVisualColors(phase, state.profileSettings)
+      : { color: "#38bdf8", accent: "#7dd3fc" };
 
     if (phase && seg && (state.status === "running" || state.status === "paused")) {
+      const themedPhase = { ...phase, ...activeColors };
       if (seg.kind === "near") {
-        drawNearFocusSegment(phase, seg, now);
+        drawNearFocusSegment(themedPhase, seg, now);
       } else if (seg.kind === "far") {
-        drawFarFocusSegment(phase, seg);
+        drawFarFocusSegment(themedPhase, seg);
       } else if (seg.kind === "palming") {
-        drawPalmingSegment(phase, seg, now);
+        drawPalmingSegment(themedPhase, seg, now);
       } else {
-        drawPathSegment(phase, seg, now);
+        drawPathSegment(themedPhase, seg, now);
       }
     }
 
-    drawSnakeTrail(phase ? phase.color : "#38bdf8");
+    drawSnakeTrail(activeColors.color);
     drawBursts();
-    drawPointerHalo(phase ? phase.accent : "#7dd3fc");
+    drawPointerHalo(activeColors.accent);
   }
 
   function drawPathSegment(phase, seg, now) {
@@ -668,6 +758,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // 2. Minor spots (colored snake pellets)
     const pulse = (Math.sin(now / 190) + 1) / 2;
+    const minorR = state.profileSettings.minorRadius;
+    const majorR = state.profileSettings.majorRadius;
+    const alphaScale = state.profileSettings.glowAlpha;
     for (let i = 0; i < minorSpots.length; i++) {
       const spot = minorSpots[i];
       if (i < state.nextMinorIndex) {
@@ -686,23 +779,23 @@ document.addEventListener("DOMContentLoaded", () => {
       if (isNext) {
         // Outer guiding pulse ring
         ctx.beginPath();
-        ctx.arc(spot.x, spot.y, 13 + pulse * 6, 0, Math.PI * 2);
+        ctx.arc(spot.x, spot.y, minorR + 3 + pulse * 6, 0, Math.PI * 2);
         ctx.strokeStyle = phase.accent;
-        ctx.globalAlpha = 0.65 - pulse * 0.35;
+        ctx.globalAlpha = (0.65 - pulse * 0.35) * alphaScale;
         ctx.lineWidth = 2.2;
         ctx.stroke();
 
-        ctx.globalAlpha = 1;
+        ctx.globalAlpha = alphaScale;
         ctx.shadowColor = phase.color;
-        ctx.shadowBlur = 16;
+        ctx.shadowBlur = 16 * alphaScale;
         ctx.beginPath();
-        ctx.arc(spot.x, spot.y, 10, 0, Math.PI * 2);
+        ctx.arc(spot.x, spot.y, minorR, 0, Math.PI * 2);
         ctx.fillStyle = phase.accent;
         ctx.fill();
       } else {
-        ctx.globalAlpha = 0.72;
+        ctx.globalAlpha = 0.72 * alphaScale;
         ctx.beginPath();
-        ctx.arc(spot.x, spot.y, 7.5, 0, Math.PI * 2);
+        ctx.arc(spot.x, spot.y, Math.max(6.5, minorR - 2.5), 0, Math.PI * 2);
         ctx.fillStyle = hueOffset % 36 === 0 ? phase.color : phase.accent;
         ctx.fill();
       }
@@ -715,24 +808,24 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Progress ring around major spot
     ctx.beginPath();
-    ctx.arc(major.x, major.y, 26, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+    ctx.arc(major.x, major.y, majorR + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
     ctx.strokeStyle = majorUnlocked ? phase.accent : "rgba(148, 163, 184, 0.5)";
     ctx.lineWidth = 3;
     ctx.stroke();
 
     if (majorUnlocked) {
       ctx.beginPath();
-      ctx.arc(major.x, major.y, 28 + pulse * 8, 0, Math.PI * 2);
+      ctx.arc(major.x, major.y, majorR + 8 + pulse * 8, 0, Math.PI * 2);
       ctx.strokeStyle = phase.color;
-      ctx.globalAlpha = 0.7 - pulse * 0.4;
+      ctx.globalAlpha = (0.7 - pulse * 0.4) * alphaScale;
       ctx.lineWidth = 2.5;
       ctx.stroke();
 
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = alphaScale;
       ctx.shadowColor = phase.color;
-      ctx.shadowBlur = 24;
+      ctx.shadowBlur = 24 * alphaScale;
       ctx.beginPath();
-      ctx.arc(major.x, major.y, 20, 0, Math.PI * 2);
+      ctx.arc(major.x, major.y, majorR, 0, Math.PI * 2);
       ctx.fillStyle = phase.color;
       ctx.fill();
 
@@ -743,11 +836,11 @@ document.addEventListener("DOMContentLoaded", () => {
       ctx.fillText("HIT", major.x, major.y);
     } else {
       ctx.beginPath();
-      ctx.arc(major.x, major.y, 18, 0, Math.PI * 2);
+      ctx.arc(major.x, major.y, majorR - 2, 0, Math.PI * 2);
       ctx.fillStyle = "rgba(30, 41, 59, 0.85)";
       ctx.fill();
       ctx.strokeStyle = phase.color;
-      ctx.globalAlpha = 0.45;
+      ctx.globalAlpha = 0.45 * alphaScale;
       ctx.lineWidth = 2;
       ctx.stroke();
     }
@@ -961,6 +1054,19 @@ document.addEventListener("DOMContentLoaded", () => {
       startSession(modeSelect.value);
     }
   });
+
+  function onProfileChanged(newAgeKey) {
+    if (newAgeKey) state.ageKey = newAgeKey;
+    state.dryEye = toggleDryEye.checked;
+    state.motionSensitive = toggleMotionSensitive.checked;
+    savePrefs();
+    applyProfileSettings(state.status !== "idle");
+  }
+
+  startAgeSelect.addEventListener("change", () => onProfileChanged(startAgeSelect.value));
+  hudAgeSelect.addEventListener("change", () => onProfileChanged(hudAgeSelect.value));
+  toggleDryEye.addEventListener("change", () => onProfileChanged());
+  toggleMotionSensitive.addEventListener("change", () => onProfileChanged());
 
   btnPause.addEventListener("click", () => {
     if (state.status === "running") {
