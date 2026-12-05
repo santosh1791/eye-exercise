@@ -45,6 +45,16 @@ const EXERCISE_PHASES = [
     kind: "path",
   },
   {
+    id: "starScan",
+    name: "Radial Star Reset",
+    directionLabel: "Center ↔ 8 Directions",
+    instruction: "Break near-screen tunnel vision by sweeping from center out to all 8 compass edges.",
+    color: "#ec4899",
+    accent: "#fbcfe8",
+    cycles: 1,
+    kind: "path",
+  },
+  {
     id: "circleCW",
     name: "Clockwise Rotation",
     directionLabel: "Clockwise ↻",
@@ -159,8 +169,45 @@ const AGE_PROFILES = {
   },
 };
 
+const SCREEN_PROFILES = {
+  light: {
+    key: "light",
+    label: "< 4 hrs/day",
+    includeStar: false,
+    extraCycles: 0,
+    farBonusSec: 0,
+    palmingBonusSec: 0,
+    denseMinor: false,
+    auto202020: false,
+    tip: "",
+  },
+  moderate: {
+    key: "moderate",
+    label: "4–8 hrs/day",
+    includeStar: true,
+    extraCycles: 0,
+    farBonusSec: 5,
+    palmingBonusSec: 0,
+    denseMinor: false,
+    auto202020: false,
+    tip: "4–8h screen mode: adds Radial Star Reset & 25s Far Gaze",
+  },
+  heavy: {
+    key: "heavy",
+    label: "8+ hrs/day (Intense)",
+    includeStar: true,
+    extraCycles: 1,
+    farBonusSec: 5,
+    palmingBonusSec: 10,
+    denseMinor: true,
+    auto202020: true,
+    tip: "Intense 8+h recovery: 10 phases (+Radial Star, +cycles, 25s Far Gaze, 30s Palming & 20-20-20 timer)",
+  },
+};
+
 function resolveProfileSettings(ageKey = "standard", comfort = {}) {
   const base = AGE_PROFILES[ageKey] || AGE_PROFILES.standard;
+  const screen = SCREEN_PROFILES[comfort.screenTime] || SCREEN_PROFILES.light;
   const dryEye = Boolean(comfort.dryEye);
   const motionSensitive = Boolean(comfort.motionSensitive);
 
@@ -169,19 +216,33 @@ function resolveProfileSettings(ageKey = "standard", comfort = {}) {
     spanScale = Math.min(spanScale, 0.76);
   }
 
+  const safetyCap = base.key === "senior" || motionSensitive;
+  const extraCycles = safetyCap ? 0 : screen.extraCycles;
   const restSec = base.restSec + (dryEye ? 2 : 0);
+  const nearSec = base.nearSec + (screen.key === "heavy" && base.key === "standard" ? 2 : 0);
+  const farSec = base.farSec + screen.farBonusSec;
+  const palmingSec = base.palmingSec + screen.palmingBonusSec;
   const glowAlpha = dryEye || base.warmPalette ? 0.85 : 1.0;
 
   const extras = [];
-  if (dryEye) extras.push(`Dry-Eye mode (+2s blink breaks)`);
-  if (motionSensitive) extras.push(`Motion-Safe (gentler circles & 76% span)`);
+  if (screen.tip) extras.push(screen.tip);
+  if (dryEye) extras.push("Dry-Eye mode (+2s blink breaks)");
+  if (motionSensitive) extras.push("Motion-Safe (gentler circles & 76% span)");
 
-  const note = extras.length > 0 ? `${base.tip} Active: ${extras.join(" • ")}.` : base.tip;
+  const note = extras.length > 0 ? `${base.tip} ${extras.join(" • ")}.` : base.tip;
 
   return {
     ...base,
+    screenKey: screen.key,
+    includeStar: screen.includeStar,
+    extraCycles,
+    denseMinor: screen.denseMinor,
+    auto202020: screen.auto202020,
     spanScale,
     restSec,
+    nearSec,
+    farSec,
+    palmingSec,
     glowAlpha,
     dryEye,
     motionSensitive,
@@ -189,20 +250,36 @@ function resolveProfileSettings(ageKey = "standard", comfort = {}) {
   };
 }
 
+function getRoutinePhases(settings) {
+  if (settings?.includeStar) {
+    return [...EXERCISE_PHASES];
+  }
+  return EXERCISE_PHASES.filter((p) => p.id !== "starScan");
+}
+
 function getPhaseCycles(phase, settings) {
   if (!phase) return 1;
-  if (settings?.motionSensitive && ["circleCW", "circleCCW", "figure8"].includes(phase.id)) {
+  if (settings?.motionSensitive && ["circleCW", "circleCCW", "figure8", "starScan"].includes(phase.id)) {
     return 1;
   }
+  if (phase.id === "starScan") {
+    return settings?.screenKey === "heavy" && settings?.key !== "senior" ? 2 : 1;
+  }
+  let base = phase.cycles;
   if ((settings?.cyclesMultiplier || 1) < 1) {
     if (["horizontal", "vertical", "circleCW", "circleCCW", "figure8"].includes(phase.id)) {
-      return 2;
-    }
-    if (phase.id === "nearFar") {
-      return 1;
+      base = 2;
+    } else if (phase.id === "nearFar") {
+      base = 1;
     }
   }
-  return phase.cycles;
+  if (
+    (settings?.extraCycles || 0) > 0 &&
+    ["horizontal", "vertical", "circleCW", "circleCCW", "figure8", "nearFar"].includes(phase.id)
+  ) {
+    base += settings.extraCycles;
+  }
+  return base;
 }
 
 function getPhaseVisualColors(phase, settings) {
@@ -215,6 +292,7 @@ function getPhaseVisualColors(phase, settings) {
     vertical: { color: "#34d399", accent: "#a7f3d0" },
     diagonal: { color: "#fbbf24", accent: "#fde68a" },
     boxScan: { color: "#fb923c", accent: "#fed7aa" },
+    starScan: { color: "#fb7185", accent: "#fecdd3" },
     circleCW: { color: "#f59e0b", accent: "#fde68a" },
     circleCCW: { color: "#fb7185", accent: "#fecdd3" },
     figure8: { color: "#2dd4bf", accent: "#99f6e4" },
@@ -311,8 +389,9 @@ function buildPhaseSegments(phaseId, width, height, settings = resolveProfileSet
   const phaseMeta = EXERCISE_PHASES.find((p) => p.id === phaseId);
   const cycleCount = getPhaseCycles(phaseMeta, settings);
   const segments = [];
-  const lineMinorCount = 7;
-  const arcMinorCount = 6;
+  const lineMinorCount = settings.denseMinor ? 9 : 7;
+  const arcMinorCount = settings.denseMinor ? 7 : 6;
+  const spokeMinorCount = settings.denseMinor ? 5 : 4;
 
   if (phaseId === "horizontal") {
     for (let c = 1; c <= cycleCount; c++) {
@@ -389,6 +468,29 @@ function buildPhaseSegments(phaseId, width, height, settings = resolveProfileSet
       cycle: 2,
       ...sampleLineSegment(b.right, b.top, b.left, b.top, lineMinorCount, "Top Edge ←"),
     });
+  } else if (phaseId === "starScan") {
+    const spokes = [
+      { x: b.cx, y: b.top, outLbl: "Star North ↑", backLbl: "Return Center ↓" },
+      { x: b.right, y: b.top, outLbl: "Star North-East ↗", backLbl: "Return Center ↙" },
+      { x: b.right, y: b.cy, outLbl: "Star East →", backLbl: "Return Center ←" },
+      { x: b.right, y: b.bottom, outLbl: "Star South-East ↘", backLbl: "Return Center ↖" },
+      { x: b.cx, y: b.bottom, outLbl: "Star South ↓", backLbl: "Return Center ↑" },
+      { x: b.left, y: b.bottom, outLbl: "Star South-West ↙", backLbl: "Return Center ↗" },
+      { x: b.left, y: b.cy, outLbl: "Star West ←", backLbl: "Return Center →" },
+      { x: b.left, y: b.top, outLbl: "Star North-West ↖", backLbl: "Return Center ↘" },
+    ];
+    for (let c = 1; c <= cycleCount; c++) {
+      for (const sp of spokes) {
+        segments.push({
+          cycle: c,
+          ...sampleLineSegment(b.cx, b.cy, sp.x, sp.y, spokeMinorCount, sp.outLbl),
+        });
+        segments.push({
+          cycle: c,
+          ...sampleLineSegment(sp.x, sp.y, b.cx, b.cy, spokeMinorCount, sp.backLbl),
+        });
+      }
+    }
   } else if (phaseId === "circleCW") {
     const curveScale = settings.motionSensitive ? 0.85 : 1.0;
     const rx = Math.min(b.usableW * 0.45, b.usableH * 0.68) * curveScale;
@@ -482,7 +584,9 @@ function buildPhaseSegments(phaseId, width, height, settings = resolveProfileSet
 window.EyeExerciseCatalog = {
   EXERCISE_PHASES,
   AGE_PROFILES,
+  SCREEN_PROFILES,
   resolveProfileSettings,
+  getRoutinePhases,
   getPhaseCycles,
   getPhaseVisualColors,
   buildPhaseSegments,

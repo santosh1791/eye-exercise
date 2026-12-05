@@ -6,6 +6,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const {
     EXERCISE_PHASES,
     resolveProfileSettings,
+    getRoutinePhases,
     getPhaseCycles,
     getPhaseVisualColors,
     buildPhaseSegments,
@@ -18,6 +19,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const modeSelect = document.getElementById("mode-select");
   const hudAgeSelect = document.getElementById("hud-age-select");
   const startAgeSelect = document.getElementById("start-age-select");
+  const hudScreenSelect = document.getElementById("hud-screen-select");
+  const startScreenSelect = document.getElementById("start-screen-select");
   const toggleDryEye = document.getElementById("toggle-dry-eye");
   const toggleMotionSensitive = document.getElementById("toggle-motion-sensitive");
   const profileNote = document.getElementById("profile-note");
@@ -72,6 +75,7 @@ document.addEventListener("DOMContentLoaded", () => {
     status: "idle", // "idle" | "running" | "paused" | "resting" | "farBreak" | "complete"
     mode: "routine", // "routine" or phaseId
     ageKey: "standard",
+    screenTime: "light",
     dryEye: false,
     motionSensitive: false,
     profileSettings: resolveProfileSettings("standard", {}),
@@ -123,6 +127,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!raw) return;
       const parsed = JSON.parse(raw);
       if (parsed.ageKey) state.ageKey = parsed.ageKey;
+      if (parsed.screenTime) state.screenTime = parsed.screenTime;
       state.dryEye = Boolean(parsed.dryEye);
       state.motionSensitive = Boolean(parsed.motionSensitive);
     } catch {
@@ -136,6 +141,7 @@ document.addEventListener("DOMContentLoaded", () => {
         PREFS_STORAGE_KEY,
         JSON.stringify({
           ageKey: state.ageKey,
+          screenTime: state.screenTime,
           dryEye: state.dryEye,
           motionSensitive: state.motionSensitive,
         })
@@ -147,17 +153,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function applyProfileSettings(rescaleActive = false) {
     state.profileSettings = resolveProfileSettings(state.ageKey, {
+      screenTime: state.screenTime,
       dryEye: state.dryEye,
       motionSensitive: state.motionSensitive,
     });
     hudAgeSelect.value = state.profileSettings.key;
     startAgeSelect.value = state.profileSettings.key;
+    hudScreenSelect.value = state.profileSettings.screenKey;
+    startScreenSelect.value = state.profileSettings.screenKey;
     toggleDryEye.checked = state.dryEye;
     toggleMotionSensitive.checked = state.motionSensitive;
     profileNote.textContent = state.profileSettings.note;
 
     if (rescaleActive && state.queue.length > 0 && state.phaseIndex < state.queue.length) {
       const currentPhaseObj = state.queue[state.phaseIndex];
+      if (state.mode === "routine") {
+        const updatedQueue = getRoutinePhases(state.profileSettings);
+        const mappedIdx = updatedQueue.findIndex((p) => p.id === currentPhaseObj.id);
+        if (mappedIdx >= 0) {
+          state.queue = updatedQueue;
+          state.phaseIndex = mappedIdx;
+        }
+      }
       state.segments = buildPhaseSegments(
         currentPhaseObj.id,
         state.viewWidth,
@@ -279,10 +296,10 @@ document.addEventListener("DOMContentLoaded", () => {
   // ---------------- Session Lifecycle ----------------
   function buildQueueForMode(mode) {
     if (mode === "routine") {
-      return [...EXERCISE_PHASES];
+      return getRoutinePhases(state.profileSettings);
     }
     const found = EXERCISE_PHASES.find((p) => p.id === mode);
-    return found ? [found] : [...EXERCISE_PHASES];
+    return found ? [found] : getRoutinePhases(state.profileSettings);
   }
 
   function hideAllModals() {
@@ -306,6 +323,10 @@ document.addEventListener("DOMContentLoaded", () => {
     state.status = "running";
     btnPause.disabled = false;
     btnPause.textContent = "Pause";
+
+    if (state.profileSettings.auto202020 && !state.timer202020.active) {
+      start202020Timer(20);
+    }
     updateHud();
   }
 
@@ -392,7 +413,7 @@ document.addEventListener("DOMContentLoaded", () => {
     sumTime.textContent = formatClock(state.elapsedMs / 1000);
     completeSummary.textContent =
       state.mode === "routine"
-        ? "You completed the full 9-phase doctor-recommended eye exercise routine."
+        ? `You completed the full ${state.phasesCompleted}-phase doctor-recommended eye exercise routine.`
         : `You completed ${currentPhase()?.name || "the exercise"}.`;
     overlayComplete.classList.remove("hidden");
     updateHud();
@@ -1055,18 +1076,21 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  function onProfileChanged(newAgeKey) {
+  function onProfileChanged(newAgeKey, newScreenKey) {
     if (newAgeKey) state.ageKey = newAgeKey;
+    if (newScreenKey) state.screenTime = newScreenKey;
     state.dryEye = toggleDryEye.checked;
     state.motionSensitive = toggleMotionSensitive.checked;
     savePrefs();
     applyProfileSettings(state.status !== "idle");
   }
 
-  startAgeSelect.addEventListener("change", () => onProfileChanged(startAgeSelect.value));
-  hudAgeSelect.addEventListener("change", () => onProfileChanged(hudAgeSelect.value));
-  toggleDryEye.addEventListener("change", () => onProfileChanged());
-  toggleMotionSensitive.addEventListener("change", () => onProfileChanged());
+  startAgeSelect.addEventListener("change", () => onProfileChanged(startAgeSelect.value, null));
+  hudAgeSelect.addEventListener("change", () => onProfileChanged(hudAgeSelect.value, null));
+  startScreenSelect.addEventListener("change", () => onProfileChanged(null, startScreenSelect.value));
+  hudScreenSelect.addEventListener("change", () => onProfileChanged(null, hudScreenSelect.value));
+  toggleDryEye.addEventListener("change", () => onProfileChanged(null, null));
+  toggleMotionSensitive.addEventListener("change", () => onProfileChanged(null, null));
 
   btnPause.addEventListener("click", () => {
     if (state.status === "running") {

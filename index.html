@@ -22,16 +22,17 @@
         <div class="mode-group" role="group" aria-label="Exercise Mode">
           <label for="mode-select" class="sr-only">Select Exercise</label>
           <select id="mode-select" class="hud-select" title="Choose routine or individual exercise">
-            <option value="routine">Full Doctor Routine (Phases 1–9)</option>
+            <option value="routine">Full Doctor Routine</option>
             <option value="horizontal">1. Horizontal Sweeps (L ↔ R)</option>
             <option value="vertical">2. Vertical Sweeps (T ↔ B)</option>
             <option value="diagonal">3. Diagonal Sweeps (↘ ↙)</option>
             <option value="boxScan">4. 4-Corner Perimeter Box (┌ ┐ ┘ └)</option>
-            <option value="circleCW">5. Clockwise Circle (↻)</option>
-            <option value="circleCCW">6. Anti-Clockwise Circle (↺)</option>
-            <option value="figure8">7. Figure-8 Infinity (∞)</option>
-            <option value="nearFar">8. Near / Far Focus</option>
-            <option value="palming">9. Palming Cooldown</option>
+            <option value="starScan">5. Radial Star Reset (✳)</option>
+            <option value="circleCW">6. Clockwise Circle (↻)</option>
+            <option value="circleCCW">7. Anti-Clockwise Circle (↺)</option>
+            <option value="figure8">8. Figure-8 Infinity (∞)</option>
+            <option value="nearFar">9. Near / Far Focus</option>
+            <option value="palming">10. Palming Cooldown</option>
           </select>
           <label for="hud-age-select" class="sr-only">Age Profile</label>
           <select id="hud-age-select" class="hud-select" title="Adjust range, pacing & focus hold by age">
@@ -39,6 +40,12 @@
             <option value="standard" selected>Age 18–39 (Standard)</option>
             <option value="midlife">Age 40–59 (Presbyopia)</option>
             <option value="senior">Age 60+ (Gentle)</option>
+          </select>
+          <label for="hud-screen-select" class="sr-only">Daily Screen Time</label>
+          <select id="hud-screen-select" class="hud-select" title="Adjust routine intensity by daily screen usage">
+            <option value="light" selected>Screen: &lt;4h</option>
+            <option value="moderate">Screen: 4–8h</option>
+            <option value="heavy">Screen: 8+h Intense</option>
           </select>
         </div>
       </div>
@@ -134,6 +141,14 @@
                 <option value="standard" selected>Adults (18–39 • Standard)</option>
                 <option value="midlife">Mid-Life (40–59 • Presbyopia Care)</option>
                 <option value="senior">Seniors (60+ • Gentle Mobility)</option>
+              </select>
+            </div>
+            <div class="profile-row">
+              <label for="start-screen-select" class="profile-label">Daily Screen Time</label>
+              <select id="start-screen-select" class="hud-select profile-select">
+                <option value="light" selected>Light (&lt; 4 hrs/day • Standard)</option>
+                <option value="moderate">Moderate (4–8 hrs/day • +Radial Star)</option>
+                <option value="heavy">Heavy (8+ hrs/day • Intense: Devs / Mobile)</option>
               </select>
             </div>
             <div class="profile-toggles">

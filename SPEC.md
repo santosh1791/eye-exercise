@@ -31,29 +31,31 @@ Each exercise movement is broken into sequential segments (arcs or sweeps). Ever
 
 Users can run the **Full Guided Doctor Routine** (auto-sequencing through Phases 1–9 with rest prompts between sets), select any **Single Exercise** individually, or launch the **20-20-20 Rest Timer Mode**.
 
-### 3.1 Full Guided Routine Phases (9-Phase Max Routine)
-All spatial paths dynamically scale to **~85–90% of the active viewport/fullscreen dimensions** (with safe HUD margins, further adjusted by the selected **Age & Comfort Profile**) so the eyes stretch across a safe, personalized range of motion.
+### 3.1 Full Guided Routine Phases (Up to 10-Phase Intense Routine)
+All spatial paths dynamically scale to **~85–90% of the active viewport/fullscreen dimensions** (with safe HUD margins, further adjusted by the selected **Age**, **Daily Screen Time**, and **Comfort Profile**) so the eyes stretch across a safe, personalized range of motion.
 
 1. **Phase 1 — Horizontal Sweeps (Left ↔ Right)**
-   - Path across the horizontal midline (`y = 50%`), alternating Left-to-Right and Right-to-Left (3 round-trip cycles).
+   - Path across the horizontal midline (`y = 50%`), alternating Left-to-Right and Right-to-Left (3 cycles; 4 in Intense mode unless safety-capped).
 2. **Phase 2 — Vertical Sweeps (Top ↔ Bottom)**
-   - Path along the vertical midline (`x = 50%`), alternating Top-to-Bottom and Bottom-to-Top (3 round-trip cycles).
+   - Path along the vertical midline (`x = 50%`), alternating Top-to-Bottom and Bottom-to-Top (3 cycles; 4 in Intense mode unless safety-capped).
 3. **Phase 3 — Diagonal Sweeps (`↘↖` and `↙↗`)**
    - Top-Left ↔ Bottom-Right, followed by Top-Right ↔ Bottom-Left (2 cycles).
 4. **Phase 4 — 4-Corner Perimeter Box (`┌ ┐ ┘ └`)**
    - Traces the outer edges and extreme corners of the screen: Cycle 1 clockwise (`Top-Left → Top-Right → Bottom-Right → Bottom-Left → Top-Left`) and Cycle 2 counter-clockwise (`Top-Left → Bottom-Left → Bottom-Right → Top-Right → Top-Left`).
-5. **Phase 5 — Clockwise Circular Rotation (CW)**
-   - Large elliptical/circular perimeter path divided into 4 quadrant arcs with **Major Spots** at **12, 3, 6, and 9 o'clock** (returning to 12) and curved minor-spot trails between each quadrant (3 full rotations).
-6. **Phase 6 — Anti-Clockwise Circular Rotation (CCW)**
-   - Same perimeter path in reverse direction (**12 → 9 → 6 → 3 → 12 o'clock**) to balance extraocular muscle engagement (3 full rotations).
-7. **Phase 7 — Figure-8 (Infinity Loop `∞`)**
-   - Parametric lemniscate curve spanning left and right visual fields with **Major Spots** at the left extremum, center crossover, and right extremum, connected by smooth curved minor-spot trails (3 full loops).
-8. **Phase 8 — Near / Far Focus & Accommodation Relief**
-   - Alternates (2 cycles) between:
-     - **Near Focus (10s):** A central pulsing target on screen that the user tracks and keeps sharply in focus while holding the cursor inside the focal ring.
-     - **Far Focus Cue (20s):** Guided prompt instructing the user to look away from the screen at an object **20 feet (6 meters) away** to relax ciliary muscles, ending with an optional gentle chime.
-9. **Phase 9 — Palming Cooldown (20s)**
-   - Guided relaxation finale: prompts the user to rub their palms together until warm, close their eyes, and gently cup their palms over closed eyelids for 20 seconds without pressing on the eyeballs, sounding a calm completion chime when finished.
+5. **Phase 5 — Radial Star Reset (`✳` — Added for 4–8h & 8+h Screen Time, or Standalone)**
+   - Breaks near-screen "tunnel vision" by guiding gaze from the **center anchor** radially out to all **8 compass extremes** (`N, NE, E, SE, S, SW, W, NW`) and back to center (1 cycle = 8 spokes for Moderate `4–8 hrs`; 2 cycles for Intense `8+ hrs` unless safety-capped).
+6. **Phase 6 — Clockwise Circular Rotation (CW)**
+   - Large elliptical/circular perimeter path divided into 4 quadrant arcs with **Major Spots** at **12, 3, 6, and 9 o'clock** (returning to 12) and curved minor-spot trails between each quadrant (3 rotations; 4 in Intense mode unless safety-capped).
+7. **Phase 7 — Anti-Clockwise Circular Rotation (CCW)**
+   - Same perimeter path in reverse direction (**12 → 9 → 6 → 3 → 12 o'clock**) to balance extraocular muscle engagement (3 rotations; 4 in Intense mode unless safety-capped).
+8. **Phase 8 — Figure-8 (Infinity Loop `∞`)**
+   - Parametric lemniscate curve spanning left and right visual fields with **Major Spots** at the left extremum, center crossover, and right extremum, connected by smooth curved minor-spot trails (3 loops; 4 in Intense mode unless safety-capped).
+9. **Phase 9 — Near / Far Focus & Accommodation Relief**
+   - Alternates (2 cycles; 3 in Intense mode unless safety-capped) between:
+     - **Near Focus (8–14s):** A central pulsing target on screen that the user tracks and keeps sharply in focus while holding the cursor inside the focal ring.
+     - **Far Focus Cue (20–25s):** Guided prompt instructing the user to look away from the screen at an object **20 feet (6 meters) away** to relax ciliary muscles, ending with an optional gentle chime.
+10. **Phase 10 — Palming Cooldown (15–30s)**
+    - Guided relaxation finale: prompts the user to rub their palms together until warm, close their eyes, and gently cup their palms over closed eyelids without pressing on the eyeballs, sounding a calm completion chime when finished.
 
 ### 3.2 Dedicated 20-20-20 Rest Timer Mode
 - Independent or background timer following the clinical **20-20-20 rule**:
@@ -76,7 +78,18 @@ Clinically, extraocular muscle geometry does not differ by gender, whereas **age
 4. **Seniors (`60+` — Gentle Mobility):**
    - Narrower comfortable screen span (`0.78×` usable range to prevent extreme-corner strain/dizziness), reduced cycle counts (`0.67×`), larger low-glare warm targets (`+8 px` hit tolerance), **`10 s` extended rest breaks**, and a medical caution reminder for glaucoma, vertigo, or recent eye surgery.
 
-### 4.2 Comfort / Symptom Toggles
+### 4.2 Daily Screen Time Intensity Selector
+Heavy screen users (software engineers, gamers, students, and heavy mobile/phone users) experience deeper accommodative lock-up, incomplete blinking, and central tunnel vision. Users select their daily screen exposure before starting (and can switch anytime in the HUD):
+- **Light (`< 4 hrs/day`):** Standard 9-phase routine (`starScan` omitted unless launched standalone).
+- **Moderate (`4–8 hrs/day`):** Adds **Phase 5: Radial Star Reset** (1 cycle = 8 compass spokes) and extends Far Gaze to `25 s`.
+- **Heavy / Intense (`8+ hrs/day` — Engineers, Gamers & Heavy Mobile):**
+  - Activates the **10-phase Intense Screen-Recovery Routine**:
+    - Includes **2 cycles of Radial Star Reset** (`1` if Senior/Motion-Safe) to relieve center-screen tunnel vision.
+    - Adds **`+1` cycle** to core sweeps/rotations/Figure-8/Near-Far (capped safely when `Senior 60+` or `Motion Sensitive` is active).
+    - Extends **Far Gaze (`+5 s` → `25 s`)** and **Palming Cooldown (`+10 s` → `30 s`)** for deeper ciliary & optic nerve recovery.
+    - Automatically activates the **20-20-20 work/rest timer** when starting a Heavy routine (if not already running) unless stopped by the user.
+
+### 4.3 Comfort / Symptom Toggles
 - **Dry Eyes / Contact Lenses:** Adds `+2 s` to between-set blink breaks, dims harsh spot glow slightly (`0.85×` alpha), and surfaces mid-phase **"Slow Full Blink"** reminders.
 - **Motion / Vertigo Sensitive:** Caps viewport span to `0.76×` and limits `circleCW`, `circleCCW`, and `figure8` to `1` gentle cycle with tighter radius (`0.85×`) to minimize dizziness.
 
@@ -109,6 +122,6 @@ Pure client-side web application with zero external build tools or server depend
 
 - `index.html` — Semantic layout, top HUD bar, mode/exercise selector, between-set rest overlay, 20-20-20 break modal, and full-viewport `<canvas>`.
 - `styles.css` — Low-glare dark ergonomic theme, HUD styling, responsive layout, and smooth modal transitions.
-- `exercises.js` — Parametric path generators (`horizontal`, `vertical`, `diagonal`, `boxScan`, `circleCW`, `circleCCW`, `figure8`, `nearFar`, `palming`) returning viewport-scaled `{ minorSpots[], majorSpot }` segments and phase metadata.
+- `exercises.js` — Parametric path generators (`horizontal`, `vertical`, `diagonal`, `boxScan`, `starScan`, `circleCW`, `circleCCW`, `figure8`, `nearFar`, `palming`) plus `AGE_PROFILES` and `SCREEN_PROFILES` returning viewport-scaled `{ minorSpots[], majorSpot }` segments and phase metadata.
 - `game.js` — `requestAnimationFrame` canvas render loop, sequential minor-to-major hit detection, glowing snake cursor trail, Web Audio chime synthesizer, rest-break & 20-20-20 timer state machine, and Fullscreen API integration.
 - `README.md` — Project overview and local run instructions.
