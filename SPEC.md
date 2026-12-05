@@ -93,6 +93,13 @@ Heavy screen users (software engineers, gamers, students, and heavy mobile/phone
 - **Dry Eyes / Contact Lenses:** Adds `+2 s` to between-set blink breaks, dims harsh spot glow slightly (`0.85×` alpha), and surfaces mid-phase **"Slow Full Blink"** reminders.
 - **Motion / Vertigo Sensitive:** Caps viewport span to `0.76×` and limits `circleCW`, `circleCCW`, and `figure8` to `1` gentle cycle with tighter radius (`0.85×`) to minimize dizziness.
 
+### 4.4 Home-Screen Cursor Size Selector (`Small`, `Medium`, `Big`)
+To make carrying the cursor smoothly across every minor spot toward each major spot effortless (especially for older adults or users with visual fatigue), the Welcome / Home screen displays all three custom cursor sizes side-by-side with live scaled dot previews and pixel dimensions:
+- **Small (`16 px` diameter / `8 px` radius):** Compact precision cursor.
+- **Medium (`28 px` diameter / `14 px` radius — Default):** Larger, high-visibility glowing orb + center crosshair dot for easy tracking.
+- **Big (`44 px` diameter / `22 px` radius — Elderly-Friendly):** Extra-large glowing guide cursor with expanded hit reach so touching spots along the trail feels effortless.
+- **Canvas Rendering:** On the active exercise canvas (`cursor: none`), the app renders the custom cursor at the selected pixel size alongside a proportionally tapered glowing snake trail, and adds cursor-radius hit reach (`+0 px` Small, `+6 px` Medium, `+14 px` Big) on top of the active profile's hit radius. Cursor size is chosen on the home screen only (and persisted in `localStorage`).
+
 ---
 
 ## 5. Safety, Ergonomics & UI Controls

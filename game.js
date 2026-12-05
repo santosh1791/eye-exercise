@@ -23,6 +23,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const startScreenSelect = document.getElementById("start-screen-select");
   const toggleDryEye = document.getElementById("toggle-dry-eye");
   const toggleMotionSensitive = document.getElementById("toggle-motion-sensitive");
+  const cursorSizeGroup = document.getElementById("cursor-size-group");
   const profileNote = document.getElementById("profile-note");
   const hudPhase = document.getElementById("hud-phase");
   const hudCycle = document.getElementById("hud-cycle");
@@ -76,6 +77,7 @@ document.addEventListener("DOMContentLoaded", () => {
     mode: "routine", // "routine" or phaseId
     ageKey: "standard",
     screenTime: "light",
+    cursorSize: "medium",
     dryEye: false,
     motionSensitive: false,
     profileSettings: resolveProfileSettings("standard", {}),
@@ -121,6 +123,29 @@ document.addEventListener("DOMContentLoaded", () => {
   const MAX_TRAIL_POINTS = 26;
   const PREFS_STORAGE_KEY = "eyeExercisePrefs";
 
+  const CURSOR_SIZES = {
+    small: { key: "small", diameterPx: 16, radiusPx: 8, hitBonus: 0, trailMaxWidth: 5.5 },
+    medium: { key: "medium", diameterPx: 28, radiusPx: 14, hitBonus: 6, trailMaxWidth: 8.5 },
+    big: { key: "big", diameterPx: 44, radiusPx: 22, hitBonus: 14, trailMaxWidth: 12.5 },
+  };
+
+  function getCursorConfig() {
+    return CURSOR_SIZES[state.cursorSize] || CURSOR_SIZES.medium;
+  }
+
+  function syncCanvasCursorClass() {
+    canvas.classList.toggle("custom-cursor-active", state.status === "running");
+  }
+
+  function updateCursorSizeCards() {
+    if (!cursorSizeGroup) return;
+    cursorSizeGroup.querySelectorAll("[data-cursor-size]").forEach((btn) => {
+      const isSelected = btn.getAttribute("data-cursor-size") === state.cursorSize;
+      btn.classList.toggle("active", isSelected);
+      btn.setAttribute("aria-pressed", String(isSelected));
+    });
+  }
+
   function loadSavedPrefs() {
     try {
       const raw = localStorage.getItem(PREFS_STORAGE_KEY);
@@ -128,6 +153,9 @@ document.addEventListener("DOMContentLoaded", () => {
       const parsed = JSON.parse(raw);
       if (parsed.ageKey) state.ageKey = parsed.ageKey;
       if (parsed.screenTime) state.screenTime = parsed.screenTime;
+      if (parsed.cursorSize && CURSOR_SIZES[parsed.cursorSize]) {
+        state.cursorSize = parsed.cursorSize;
+      }
       state.dryEye = Boolean(parsed.dryEye);
       state.motionSensitive = Boolean(parsed.motionSensitive);
     } catch {
@@ -142,6 +170,7 @@ document.addEventListener("DOMContentLoaded", () => {
         JSON.stringify({
           ageKey: state.ageKey,
           screenTime: state.screenTime,
+          cursorSize: state.cursorSize,
           dryEye: state.dryEye,
           motionSensitive: state.motionSensitive,
         })
@@ -163,6 +192,7 @@ document.addEventListener("DOMContentLoaded", () => {
     startScreenSelect.value = state.profileSettings.screenKey;
     toggleDryEye.checked = state.dryEye;
     toggleMotionSensitive.checked = state.motionSensitive;
+    updateCursorSizeCards();
     profileNote.textContent = state.profileSettings.note;
 
     if (rescaleActive && state.queue.length > 0 && state.phaseIndex < state.queue.length) {
@@ -321,6 +351,7 @@ document.addEventListener("DOMContentLoaded", () => {
     hideAllModals();
     loadPhase(0);
     state.status = "running";
+    syncCanvasCursorClass();
     btnPause.disabled = false;
     btnPause.textContent = "Pause";
 
@@ -381,6 +412,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function beginBetweenSetRest(nextIdx) {
     state.status = "resting";
+    syncCanvasCursorClass();
     state.restRemainingSec = state.profileSettings.restSec;
     state.restAccumulatorMs = 0;
 
@@ -402,11 +434,13 @@ document.addEventListener("DOMContentLoaded", () => {
     overlayRest.classList.add("hidden");
     loadPhase(state.phaseIndex + 1);
     state.status = "running";
+    syncCanvasCursorClass();
     updateHud();
   }
 
   function finishSession() {
     state.status = "complete";
+    syncCanvasCursorClass();
     btnPause.disabled = true;
     sumPhases.textContent = String(state.phasesCompleted);
     sumSpots.textContent = String(state.spotsCollected);
@@ -481,6 +515,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (state.status === "running") {
       t.pausedExercise = true;
       state.status = "paused";
+      syncCanvasCursorClass();
       btnPause.textContent = "Resume";
     } else {
       t.pausedExercise = false;
@@ -504,6 +539,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (t.pausedExercise && state.status === "paused") {
       t.pausedExercise = false;
       state.status = "running";
+      syncCanvasCursorClass();
       btnPause.textContent = "Pause";
     }
     update202020Hud();
@@ -612,8 +648,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const px = state.pointer.x;
     const py = state.pointer.y;
     const colors = getPhaseVisualColors(phase, state.profileSettings);
-    const minorHitR = BASE_MINOR_HIT_RADIUS + state.profileSettings.hitBonus;
-    const majorHitR = BASE_MAJOR_HIT_RADIUS + state.profileSettings.hitBonus;
+    const cursorCfg = getCursorConfig();
+    const minorHitR = BASE_MINOR_HIT_RADIUS + state.profileSettings.hitBonus + cursorCfg.hitBonus;
+    const majorHitR = BASE_MAJOR_HIT_RADIUS + state.profileSettings.hitBonus + cursorCfg.hitBonus;
 
     // 1. Check sequential minor spot
     if (state.nextMinorIndex < seg.minorSpots.length) {
@@ -747,7 +784,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     drawSnakeTrail(activeColors.color);
     drawBursts();
-    drawPointerHalo(activeColors.accent);
+    drawCustomCursor(activeColors.color, activeColors.accent);
   }
 
   function drawPathSegment(phase, seg, now) {
@@ -972,14 +1009,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function drawSnakeTrail(color) {
     if (state.trail.length < 2) return;
+    const maxW = getCursorConfig().trailMaxWidth;
     ctx.save();
     for (let i = state.trail.length - 1; i >= 0; i--) {
       const pt = state.trail[i];
       const t = 1 - i / state.trail.length;
       ctx.beginPath();
-      ctx.arc(pt.x, pt.y, 2 + t * 5.5, 0, Math.PI * 2);
+      ctx.arc(pt.x, pt.y, 2 + t * maxW, 0, Math.PI * 2);
       ctx.fillStyle = color;
-      ctx.globalAlpha = t * 0.45;
+      ctx.globalAlpha = t * 0.42;
       ctx.fill();
     }
     ctx.restore();
@@ -997,15 +1035,53 @@ document.addEventListener("DOMContentLoaded", () => {
     ctx.restore();
   }
 
-  function drawPointerHalo(color) {
+  function drawCustomCursor(color, accent) {
     if (!state.pointer.active) return;
+    const cursorCfg = getCursorConfig();
+    const r = cursorCfg.radiusPx;
+    const px = state.pointer.x;
+    const py = state.pointer.y;
+
     ctx.save();
+    // Soft translucent glow body
     ctx.beginPath();
-    ctx.arc(state.pointer.x, state.pointer.y, 11, 0, Math.PI * 2);
-    ctx.strokeStyle = color;
-    ctx.globalAlpha = 0.65;
-    ctx.lineWidth = 1.5;
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.22;
+    ctx.fill();
+
+    // Crisp outer ring
+    ctx.globalAlpha = 0.92;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 12;
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = r >= 18 ? 3 : 2.2;
     ctx.stroke();
+
+    // High-contrast focal center dot
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.arc(px, py, Math.max(3, r * 0.25), 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+
+    // Subtle crosshair ticks for medium/big cursor sizes
+    if (r >= 12) {
+      const inner = Math.max(4.5, r * 0.36);
+      const outer = r - 3;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(px - outer, py);
+      ctx.lineTo(px - inner, py);
+      ctx.moveTo(px + inner, py);
+      ctx.lineTo(px + outer, py);
+      ctx.moveTo(px, py - outer);
+      ctx.lineTo(px, py - inner);
+      ctx.moveTo(px, py + inner);
+      ctx.lineTo(px, py + outer);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -1092,13 +1168,28 @@ document.addEventListener("DOMContentLoaded", () => {
   toggleDryEye.addEventListener("change", () => onProfileChanged(null, null));
   toggleMotionSensitive.addEventListener("change", () => onProfileChanged(null, null));
 
+  if (cursorSizeGroup) {
+    cursorSizeGroup.querySelectorAll("[data-cursor-size]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const sizeKey = btn.getAttribute("data-cursor-size");
+        if (sizeKey && CURSOR_SIZES[sizeKey]) {
+          state.cursorSize = sizeKey;
+          savePrefs();
+          updateCursorSizeCards();
+        }
+      });
+    });
+  }
+
   btnPause.addEventListener("click", () => {
     if (state.status === "running") {
       state.status = "paused";
+      syncCanvasCursorClass();
       btnPause.textContent = "Resume";
       updateHud();
     } else if (state.status === "paused") {
       state.status = "running";
+      syncCanvasCursorClass();
       btnPause.textContent = "Pause";
       updateHud();
     }
@@ -1115,6 +1206,7 @@ document.addEventListener("DOMContentLoaded", () => {
   btnPauseDuringRest.addEventListener("click", () => {
     if (state.status === "resting") {
       state.status = "paused";
+      syncCanvasCursorClass();
       overlayRest.classList.add("hidden");
       btnPause.textContent = "Resume";
       updateHud();
