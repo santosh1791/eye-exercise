@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Eye Exercise Trainer • Ocular Motion &amp; 20-20-20</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Ergonomic HUD -->
+    <header id="hud" class="hud">
+      <div class="hud-left">
+        <div class="brand">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <div>
+            <h1 class="brand-title">Eye Exercise Trainer</h1>
+            <p class="brand-subtitle">Keep head still • Move eyes only</p>
+          </div>
+        </div>
+
+        <div class="mode-group" role="group" aria-label="Exercise Mode">
+          <label for="mode-select" class="sr-only">Select Exercise</label>
+          <select id="mode-select" class="hud-select" title="Choose routine or individual exercise">
+            <option value="routine">Full Doctor Routine (Phases 1–9)</option>
+            <option value="horizontal">1. Horizontal Sweeps (L ↔ R)</option>
+            <option value="vertical">2. Vertical Sweeps (T ↔ B)</option>
+            <option value="diagonal">3. Diagonal Sweeps (↘ ↙)</option>
+            <option value="boxScan">4. 4-Corner Perimeter Box (┌ ┐ ┘ └)</option>
+            <option value="circleCW">5. Clockwise Circle (↻)</option>
+            <option value="circleCCW">6. Anti-Clockwise Circle (↺)</option>
+            <option value="figure8">7. Figure-8 Infinity (∞)</option>
+            <option value="nearFar">8. Near / Far Focus</option>
+            <option value="palming">9. Palming Cooldown</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="hud-center" id="status-strip">
+        <div class="stat-pill">
+          <span class="stat-label">PHASE</span>
+          <span class="stat-value" id="hud-phase">Ready</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">CYCLE</span>
+          <span class="stat-value" id="hud-cycle">0 / 0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">SPOTS</span>
+          <span class="stat-value" id="hud-spots">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">TIME</span>
+          <span class="stat-value" id="hud-time">00:00</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <!-- 20-20-20 Work/Rest Timer Control -->
+        <div class="timer-widget" id="timer-202020-widget">
+          <button id="btn-202020-toggle" class="hud-btn timer-btn" title="Start or configure 20-20-20 Rest Timer">
+            <span class="timer-dot" id="timer-dot"></span>
+            <span id="timer-202020-label">20-20-20: Off</span>
+          </button>
+          <div id="timer-popover" class="timer-popover hidden" role="dialog" aria-label="20-20-20 Timer Settings">
+            <p class="popover-title">20-20-20 Rule Timer</p>
+            <p class="popover-desc">Every 20 min, look 20 ft away for 20 sec to relax focusing muscles.</p>
+            <div class="popover-actions">
+              <button class="chip-btn" data-minutes="20">Start 20m</button>
+              <button class="chip-btn" data-minutes="5">5m</button>
+              <button class="chip-btn" data-minutes="1">1m Test</button>
+              <button class="chip-btn danger" id="btn-202020-now">Break Now</button>
+              <button class="chip-btn ghost" id="btn-202020-stop">Stop</button>
+            </div>
+          </div>
+        </div>
+
+        <button id="btn-sound" class="hud-btn" title="Toggle gentle chime audio cues">Sound: On</button>
+        <button id="btn-pause" class="hud-btn" disabled title="Pause or resume exercise">Pause</button>
+        <button id="btn-restart" class="hud-btn" title="Restart current mode">Restart</button>
+        <button id="btn-fullscreen" class="hud-btn primary-outline" title="Toggle fullscreen for full eye range">
+          Fullscreen
+        </button>
+      </div>
+    </header>
+
+    <!-- Full-Viewport Interactive Canvas -->
+    <main class="stage">
+      <canvas id="exercise-canvas" aria-label="Eye Exercise Interactive Canvas"></canvas>
+
+      <!-- Subtle Head-Still Anchor & Live Guidance Banner -->
+      <div id="guidance-pill" class="guidance-pill">
+        <span id="guidance-direction" class="direction-badge">●</span>
+        <span id="guidance-text">Press Start to begin your guided eye exercise.</span>
+      </div>
+
+      <!-- Welcome / Start Overlay -->
+      <div id="overlay-start" class="modal-backdrop">
+        <div class="modal-card">
+          <div class="modal-badge">CLINICAL OCULAR MOBILITY &amp; RELAXATION</div>
+          <h2>Doctor-Guided Eye Exercise</h2>
+          <p class="modal-lead">
+            Follow the colored <strong>minor spots</strong> in sequence like a snake trail to unlock each
+            <strong>major spot</strong>. Move your eyes smoothly with the cursor across the screen.
+          </p>
+
+          <div class="posture-box">
+            <div class="posture-item">
+              <strong>1. Head Still</strong>
+              <span>Keep your neck and head stationary; move only your eyes.</span>
+            </div>
+            <div class="posture-item">
+              <strong>2. Trace the Trail</strong>
+              <span>Follow minor spots in order—do not jump straight across curves.</span>
+            </div>
+            <div class="posture-item">
+              <strong>3. Blink &amp; Fullscreen</strong>
+              <span>Use Fullscreen for maximum range of motion and blink during pauses.</span>
+            </div>
+          </div>
+
+          <p class="disclaimer">
+            Safety note: Stop immediately if you experience dizziness, headache, or eye pain. Not a substitute for medical advice.
+          </p>
+
+          <div class="modal-actions">
+            <button id="btn-start-fullscreen" class="btn-primary">Start in Fullscreen</button>
+            <button id="btn-start-windowed" class="btn-secondary">Start in Window</button>
+            <button id="btn-open-202020" class="btn-ghost">Start 20-20-20 Timer</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Between-Set Blink & Rest Pause Overlay -->
+      <div id="overlay-rest" class="modal-backdrop hidden">
+        <div class="modal-card compact">
+          <div class="modal-badge rest">BLINK &amp; RELAX BREAK</div>
+          <h2 id="rest-title">Rest Your Eyes</h2>
+          <p id="rest-instruction" class="modal-lead">
+            Keep your head still and blink slowly 3–5 times before the next movement.
+          </p>
+          <div class="countdown-ring">
+            <span id="rest-countdown">6</span>
+            <small>sec</small>
+          </div>
+          <p id="rest-next-preview" class="next-preview">Next: Vertical Sweeps</p>
+          <div class="modal-actions">
+            <button id="btn-skip-rest" class="btn-primary">Continue Now</button>
+            <button id="btn-pause-during-rest" class="btn-secondary">Pause</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 20-20-20 Far-Gaze Break Overlay -->
+      <div id="overlay-202020" class="modal-backdrop hidden">
+        <div class="modal-card compact">
+          <div class="modal-badge far">20-20-20 FAR-GAZE BREAK</div>
+          <h2>Look 20 Feet Away</h2>
+          <p class="modal-lead">
+            Take your gaze off the screen and focus on a distant object at least <strong>20 feet (6 meters)</strong> away. Blink naturally to refresh your eyes.
+          </p>
+          <div class="countdown-ring far-ring">
+            <span id="far-countdown">20</span>
+            <small>sec</small>
+          </div>
+          <div class="modal-actions">
+            <button id="btn-202020-done" class="btn-primary">Dismiss</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Session Complete Overlay -->
+      <div id="overlay-complete" class="modal-backdrop hidden">
+        <div class="modal-card compact">
+          <div class="modal-badge success">SESSION COMPLETE</div>
+          <h2>Great Eye Workout!</h2>
+          <p class="modal-lead" id="complete-summary">
+            You completed all guided movements.
+          </p>
+          <div class="summary-grid">
+            <div class="summary-stat">
+              <span class="summary-num" id="sum-phases">0</span>
+              <span class="summary-lbl">Phases</span>
+            </div>
+            <div class="summary-stat">
+              <span class="summary-num" id="sum-spots">0</span>
+              <span class="summary-lbl">Spots Traced</span>
+            </div>
+            <div class="summary-stat">
+              <span class="summary-num" id="sum-time">00:00</span>
+              <span class="summary-lbl">Duration</span>
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button id="btn-repeat" class="btn-primary">Repeat Session</button>
+            <button id="btn-complete-202020" class="btn-secondary">Run 20-20-20 Timer</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="exercises.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

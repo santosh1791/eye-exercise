@@ -1,0 +1,94 @@
+# Eye Exercise Trainer (Ocular Motion & 20-20-20) — Application Specification
+
+## 1. Purpose & Clinical Rationale
+**Eye Exercise Trainer** is a standalone, browser-based HTML5/JavaScript visual therapy and digital eye-strain relief web application. It turns doctor-recommended extraocular muscle, accommodation, and relaxation exercises into an intuitive, snake-like interactive cursor game.
+
+By guiding the user's cursor—and therefore their gaze—along precise geometric paths using trails of **minor spots** leading into **major spots**, the app ensures smooth pursuit eye movements across the full visual field rather than uncontrolled jumping (saccades).
+
+> **Medical Disclaimer:** Built for general eye relaxation and ocular mobility practice. Users should keep their **head still** and move **only their eyes**, blink naturally, and stop immediately if they experience dizziness, headache, or eye pain. Not a substitute for professional ophthalmological or optometric care.
+
+---
+
+## 2. Core Gameplay & Spot Mechanics ("Snake-Trail" Guidance)
+
+### 2.1 Major Spots & Minor Spots
+Each exercise movement is broken into sequential segments (arcs or sweeps). Every segment renders:
+- **Minor Spots (Breadcrumb Trail):** A visible chain of smaller colored pellets distributed evenly along the exact straight line, perimeter edge, curve, or circular arc of the current segment—similar to pellets in a Snake/Pac-Man path.
+- **Major Spot (Segment Destination):** A larger, distinct target orb positioned at the end/cardinal anchor of the segment.
+
+### 2.2 Sequential Collection Rule
+1. **All minor spots** on the current active segment are visible simultaneously so the user can see the upcoming trajectory.
+2. **Strict Sequential Order:** Minor spots must be collected in order (`0 → 1 → 2 → … → N - 1`).
+   - **Next Active Minor Spot:** Highlighted with a brighter core and subtle pulsing ring so the user immediately sees the next target along the path.
+   - **Queued Minor Spots:** Visible at softer opacity along the arc to show the path ahead.
+   - **Collected Minor Spots:** Trigger a brief pop/fade animation and extend a glowing snake-like cursor trail behind the pointer.
+3. **Major Spot Activation:** The Major Spot stays visually "locked" (dimmed outline / progress ring) until the final minor spot on that segment is collected. Once all minor spots are cleared, the Major Spot illuminates and unlocks; moving the cursor onto it completes the segment and spawns the next arc/sweep.
+4. **Anti-Shortcut Benefit:** Because minor spots enforce ordered traversal along the curve, the user cannot cut straight across the screen during circular, perimeter, or Figure-8 exercises—their eyes are guided smoothly through the full prescribed path.
+
+---
+
+## 3. Exercise Routine & Modes
+
+Users can run the **Full Guided Doctor Routine** (auto-sequencing through Phases 1–9 with rest prompts between sets), select any **Single Exercise** individually, or launch the **20-20-20 Rest Timer Mode**.
+
+### 3.1 Full Guided Routine Phases (9-Phase Max Routine)
+All spatial paths dynamically scale to **~85–90% of the active viewport/fullscreen dimensions** (with safe HUD margins) so the eyes stretch across the maximum comfortable range of motion.
+
+1. **Phase 1 — Horizontal Sweeps (Left ↔ Right)**
+   - Path across the horizontal midline (`y = 50%`), alternating Left-to-Right and Right-to-Left (3 round-trip cycles).
+2. **Phase 2 — Vertical Sweeps (Top ↔ Bottom)**
+   - Path along the vertical midline (`x = 50%`), alternating Top-to-Bottom and Bottom-to-Top (3 round-trip cycles).
+3. **Phase 3 — Diagonal Sweeps (`↘↖` and `↙↗`)**
+   - Top-Left ↔ Bottom-Right, followed by Top-Right ↔ Bottom-Left (2 cycles).
+4. **Phase 4 — 4-Corner Perimeter Box (`┌ ┐ ┘ └`)**
+   - Traces the outer edges and extreme corners of the screen: Cycle 1 clockwise (`Top-Left → Top-Right → Bottom-Right → Bottom-Left → Top-Left`) and Cycle 2 counter-clockwise (`Top-Left → Bottom-Left → Bottom-Right → Top-Right → Top-Left`).
+5. **Phase 5 — Clockwise Circular Rotation (CW)**
+   - Large elliptical/circular perimeter path divided into 4 quadrant arcs with **Major Spots** at **12, 3, 6, and 9 o'clock** (returning to 12) and curved minor-spot trails between each quadrant (3 full rotations).
+6. **Phase 6 — Anti-Clockwise Circular Rotation (CCW)**
+   - Same perimeter path in reverse direction (**12 → 9 → 6 → 3 → 12 o'clock**) to balance extraocular muscle engagement (3 full rotations).
+7. **Phase 7 — Figure-8 (Infinity Loop `∞`)**
+   - Parametric lemniscate curve spanning left and right visual fields with **Major Spots** at the left extremum, center crossover, and right extremum, connected by smooth curved minor-spot trails (3 full loops).
+8. **Phase 8 — Near / Far Focus & Accommodation Relief**
+   - Alternates (2 cycles) between:
+     - **Near Focus (10s):** A central pulsing target on screen that the user tracks and keeps sharply in focus while holding the cursor inside the focal ring.
+     - **Far Focus Cue (20s):** Guided prompt instructing the user to look away from the screen at an object **20 feet (6 meters) away** to relax ciliary muscles, ending with an optional gentle chime.
+9. **Phase 9 — Palming Cooldown (20s)**
+   - Guided relaxation finale: prompts the user to rub their palms together until warm, close their eyes, and gently cup their palms over closed eyelids for 20 seconds without pressing on the eyeballs, sounding a calm completion chime when finished.
+
+### 3.2 Dedicated 20-20-20 Rest Timer Mode
+- Independent or background timer following the clinical **20-20-20 rule**:
+  - **Work Interval:** 20-minute countdown (plus quick-test presets such as 1m / 5m / 20m) shown unobtrusively in the HUD.
+  - **Rest Trigger:** Automatically pauses any active exercise and displays a calm 20-second full-overlay break prompting the user to **look 20 feet away and blink slowly**, sounding a gentle chime when the 20 seconds complete.
+
+---
+
+## 4. Safety, Ergonomics & UI Controls
+
+### 4.1 Gentle Web Audio Chimes (`Sound: On / Off`)
+- Uses the browser's built-in **Web Audio API** (zero external audio files) with a HUD mute/unmute toggle (`Sound: On` by default).
+- Plays soft tactile cues on spot/segment completion and a clear soothing **double-bell chime** whenever an eyes-off-screen timer (**20-20-20 break**, **Far-Gaze**, **Palming**, or **between-set rest**) finishes—so users do not need to peek back at the screen prematurely.
+
+### 4.2 Between-Set Blink & Rest Prompts
+- Between exercise phases, the app pauses for a **6-second Blink & Rest Cue**:
+  - Reminds the user: *"Keep your head still — move only your eyes. Blink 3–5 times slowly."*
+  - Shows a countdown ring plus **Continue Now** and **Pause** buttons.
+
+### 4.3 Fullscreen Mode Toggle
+- Dedicated **Fullscreen** button in the top HUD calling `document.documentElement.requestFullscreen()` (with graceful fallback/exit handling).
+- Automatically recalculates viewport bounds and regenerates the current segment's spot coordinates on resize/fullscreen transition so spots never clip off-screen.
+
+### 4.4 Eye-Friendly Visual Design & HUD
+- **Low-Glare Dark Canvas (`#0b0f19`):** Minimizes screen brightness strain while keeping colored spots crisp and easy to track.
+- **Head-Still Posture Guide:** Subtle center crosshair reference anchor and header reminder.
+- **HUD & Completion Summary:** Mode selector (Full 9-Phase Routine or any individual phase), `Phase`, `Cycle`, `Spots`, `Time`, `20-20-20` timer widget, `Sound` toggle, `Pause/Resume`, `Restart`, `Fullscreen`, and final session summary.
+
+---
+
+## 5. Technical Architecture & File Structure
+Pure client-side web application with zero external build tools or server dependencies—runs directly by opening `index.html` in any modern desktop browser (or via a static HTTP server).
+
+- `index.html` — Semantic layout, top HUD bar, mode/exercise selector, between-set rest overlay, 20-20-20 break modal, and full-viewport `<canvas>`.
+- `styles.css` — Low-glare dark ergonomic theme, HUD styling, responsive layout, and smooth modal transitions.
+- `exercises.js` — Parametric path generators (`horizontal`, `vertical`, `diagonal`, `boxScan`, `circleCW`, `circleCCW`, `figure8`, `nearFar`, `palming`) returning viewport-scaled `{ minorSpots[], majorSpot }` segments and phase metadata.
+- `game.js` — `requestAnimationFrame` canvas render loop, sequential minor-to-major hit detection, glowing snake cursor trail, Web Audio chime synthesizer, rest-break & 20-20-20 timer state machine, and Fullscreen API integration.
+- `README.md` — Project overview and local run instructions.
